@@ -1,0 +1,240 @@
+{
+  "model_version": "v4",
+  "dataset_rows": {
+    "train": 780599,
+    "calibration": 111514,
+    "validation": 111514,
+    "test": 111515
+  },
+  "class_counts": {
+    "Benign": 680862,
+    "DoS/DDoS": 89597,
+    "Brute Force": 6356,
+    "Web Attack": 1469,
+    "PortScan": 1346,
+    "Botnet": 944,
+    "Infiltration": 25
+  },
+  "binary": {
+    "random_forest": {
+      "threshold": 0.05226172422612242,
+      "classification_report": {
+        "0": {
+          "precision": 0.999896687811228,
+          "recall": 0.9950342870655001,
+          "f1-score": 0.9974595616842127,
+          "support": 97267.0
+        },
+        "1": {
+          "precision": 0.9671897289586305,
+          "recall": 0.9992981471083661,
+          "f1-score": 0.9829818081397356,
+          "support": 14248.0
+        },
+        "accuracy": 0.9955790700802583,
+        "macro avg": {
+          "precision": 0.9835432083849293,
+          "recall": 0.9971662170869331,
+          "f1-score": 0.9902206849119741,
+          "support": 111515.0
+        },
+        "weighted avg": {
+          "precision": 0.9957177993232954,
+          "recall": 0.9955790700802583,
+          "f1-score": 0.9956097743685897,
+          "support": 111515.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          96784,
+          483
+        ],
+        [
+          10,
+          14238
+        ]
+      ]
+    },
+    "xgboost_calibrated": {
+      "threshold": 0.0057229106314480305,
+      "classification_report": {
+        "0": {
+          "precision": 0.9999587169219337,
+          "recall": 0.9961035088981874,
+          "f1-score": 0.9980273899226922,
+          "support": 97267.0
+        },
+        "1": {
+          "precision": 0.9740819257334337,
+          "recall": 0.9997192588433464,
+          "f1-score": 0.986734093034533,
+          "support": 14248.0
+        },
+        "accuracy": 0.9965654844639734,
+        "macro avg": {
+          "precision": 0.9870203213276837,
+          "recall": 0.9979113838707669,
+          "f1-score": 0.9923807414786125,
+          "support": 111515.0
+        },
+        "weighted avg": {
+          "precision": 0.9966525023243122,
+          "recall": 0.9965654844639734,
+          "f1-score": 0.9965844728795815,
+          "support": 111515.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          96888,
+          379
+        ],
+        [
+          4,
+          14244
+        ]
+      ]
+    }
+  },
+  "multiclass": {
+    "classes": [
+      "Benign",
+      "Botnet",
+      "Brute Force",
+      "DoS/DDoS",
+      "Infiltration",
+      "PortScan",
+      "Web Attack"
+    ],
+    "classification_report": {
+      "Benign": {
+        "precision": 0.9998455264458724,
+        "recall": 0.9981699857094389,
+        "f1-score": 0.9990070535213587,
+        "support": 97267.0
+      },
+      "Botnet": {
+        "precision": 0.5793991416309013,
+        "recall": 1.0,
+        "f1-score": 0.7336956521739131,
+        "support": 135.0
+      },
+      "Brute Force": {
+        "precision": 0.9632432432432433,
+        "recall": 0.9812775330396476,
+        "f1-score": 0.972176759410802,
+        "support": 908.0
+      },
+      "DoS/DDoS": {
+        "precision": 0.9984388416204824,
+        "recall": 0.999296875,
+        "f1-score": 0.9988676740463083,
+        "support": 12800.0
+      },
+      "Infiltration": {
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1-score": 0.8,
+        "support": 3.0
+      },
+      "PortScan": {
+        "precision": 0.9408866995073891,
+        "recall": 0.9947916666666666,
+        "f1-score": 0.9670886075949368,
+        "support": 192.0
+      },
+      "Web Attack": {
+        "precision": 0.869198312236287,
+        "recall": 0.9809523809523809,
+        "f1-score": 0.9217002237136466,
+        "support": 210.0
+      },
+      "accuracy": 0.9981168452674528,
+      "macro avg": {
+        "precision": 0.9072873949548822,
+        "recall": 0.9458793011478288,
+        "f1-score": 0.9132194243515663,
+        "support": 111515.0
+      },
+      "weighted avg": {
+        "precision": 0.9985295039628114,
+        "recall": 0.9981168452674528,
+        "f1-score": 0.9982455165034417,
+        "support": 111515.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        97089,
+        98,
+        30,
+        20,
+        0,
+        11,
+        19
+      ],
+      [
+        0,
+        135,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        891,
+        0,
+        0,
+        1,
+        11
+      ],
+      [
+        9,
+        0,
+        0,
+        12791,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        191,
+        1
+      ],
+      [
+        0,
+        0,
+        4,
+        0,
+        0,
+        0,
+        206
+      ]
+    ]
+  },
+  "split_strategy": "stratified_row_level",
+  "independent_capture_holdout": false,
+  "limitations": [
+    "Infiltration has very few retained samples.",
+    "Rare attack-family test metrics are statistically unstable.",
+    "Rows from the same capture files occur across partitions."
+  ]
+}

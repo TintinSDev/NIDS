@@ -1,0 +1,17 @@
+{
+  "model_version": "v4",
+  "target_max_fpr": 0.01,
+  "thresholds": {
+    "random_forest": 0.05226172422612242,
+    "xgboost_calibrated": 0.0057229106314480305
+  },
+  "classes": [
+    "Benign",
+    "Botnet",
+    "Brute Force",
+    "DoS/DDoS",
+    "Infiltration",
+    "PortScan",
+    "Web Attack"
+  ]
+}
