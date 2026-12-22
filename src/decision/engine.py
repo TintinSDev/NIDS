@@ -10,7 +10,7 @@ import pandas as pd
 
 from src.features.flow_builder import load_schema_features, vectorize_dataframe
 
-ART_DIR = Path(os.getenv("NIDS_ARTIFACTS_DIR", "artifacts/models/v3"))
+ART_DIR = Path(os.getenv("NIDS_ARTIFACTS_DIR", "artifacts/models/v4"))
 
 
 def _ensure_platt_calibrator_registered() -> None:

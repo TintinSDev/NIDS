@@ -27,7 +27,7 @@ def _extract_packet_fields(pkt: Any) -> Optional[Dict[str, Any]]:
     dst_ip = str(ip_layer.dst)
     proto_num = int(ip_layer.proto)
     ts = float(getattr(pkt, "time", time.time()))
-    pkt_len = int(len(pkt))
+    pkt_len = int(len(ip_layer))
     ip_ihl = int(getattr(ip_layer, "ihl", 5) or 5) * 4
 
     src_port = 0
@@ -244,7 +244,9 @@ class LiveCaptureWorker:
 
         try:
             self.metrics_path.parent.mkdir(parents=True, exist_ok=True)
-            temporary = self.metrics_path.with_suffix(".tmp")
+            temporary = self.metrics_path.with_name(
+                f".{self.metrics_path.name}.{uuid.uuid4().hex}.tmp"
+            )
             temporary.write_text(json.dumps(payload))
             os.replace(temporary, self.metrics_path)
         except Exception as exc:
@@ -342,6 +344,7 @@ class LiveCaptureWorker:
                 flush_all=False,
             )
             if expired:
+                self.flows_completed_total += len(expired)
                 self._pending_flows.extend(expired)
             self._last_flush = now
 
@@ -353,6 +356,7 @@ class LiveCaptureWorker:
     def flush_remaining(self) -> None:
         leftover = self.accumulator.flush_expired(flush_all=True)
         if leftover:
+            self.flows_completed_total += len(leftover)
             self._pending_flows.extend(leftover)
 
         while self._pending_flows:

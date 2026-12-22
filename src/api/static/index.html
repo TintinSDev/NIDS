@@ -408,6 +408,7 @@
         const [includeTriage, setIncludeTriage] = useState(true);
         const [includeModelMetrics, setIncludeModelMetrics] = useState(false);
         const [reportHistory, setReportHistory] = useState([]);
+        const [allReportAlerts, setAllReportAlerts] = useState([]);
 
         const [trafficWindow, setTrafficWindow] = useState("15m");
         const [trafficSeries, setTrafficSeries] = useState([]);
@@ -544,7 +545,7 @@
 
         const handleResolveAll = async () => {
           const confirmed = window.confirm(
-            "Resolve all open and acknowledged alerts across all alert levels? Records and evidence will be retained for historical review."
+            "Resolve all open and acknowledged alerts across all alert levels? Records and evidence will be retained for historical review.",
           );
 
           if (!confirmed) return;
@@ -558,7 +559,7 @@
 
             if (!response.ok) {
               throw new Error(
-                result.detail || `Resolve All failed: ${response.status}`
+                result.detail || `Resolve All failed: ${response.status}`,
               );
             }
 
@@ -570,7 +571,7 @@
             await fetchDashboardData();
 
             window.alert(
-              `Resolved ${result.resolved_count} alert(s). Historical records were retained.`
+              `Resolved ${result.resolved_count} alert(s). Historical records were retained.`,
             );
           } catch (error) {
             console.error("Resolve All error:", error);
@@ -660,6 +661,51 @@
           return () => controller.abort();
         }, [alertPage, levelFilter, statusFilter, search, alertsRefreshKey]);
 
+        useEffect(() => {
+          if (tab !== "reports") return;
+
+          const controller = new AbortController();
+
+          const fetchAllReportAlerts = async () => {
+            try {
+              const pageSize = 250;
+              let page = 1;
+              let pages = 1;
+              const all = [];
+
+              do {
+                const params = new URLSearchParams({
+                  page: String(page),
+                  page_size: String(pageSize),
+                });
+
+                const response = await fetch(`/alerts?${params.toString()}`, {
+                  signal: controller.signal,
+                });
+
+                if (!response.ok) {
+                  throw new Error(`Reports alert request failed: ${response.status}`);
+                }
+
+                const data = await response.json();
+                all.push(...(data.alerts || []));
+                pages = data.pages || 1;
+                page += 1;
+              } while (page <= pages);
+
+              setAllReportAlerts(all);
+            } catch (error) {
+              if (error.name !== "AbortError") {
+                console.error("Reports alert fetch error:", error);
+              }
+            }
+          };
+
+          fetchAllReportAlerts();
+
+          return () => controller.abort();
+        }, [tab, alertsRefreshKey]);
+
         const filteredAlerts = alerts;
         const alertPageCount = alertPages;
         const paginatedAlerts = alerts;
@@ -669,15 +715,16 @@
         }, [levelFilter, statusFilter, search]);
 
         const maliciousCount = stats.alerts_by_level?.confirmed_malicious || 0;
-        const suspiciousCount =
-          stats.active_alerts_by_level?.suspicious || 0;
+        const suspiciousCount = stats.active_alerts_by_level?.suspicious || 0;
         // const openAlertsCount = alerts.filter(
         //   (a) => a.status === "open",
         // ).length;
         const openAlertsCount = stats.alerts_by_status?.open || 0;
         const resolvedAlertsCount = stats.alerts_by_status?.resolved || 0;
-        const acknowledgedAlertsCount = stats.alerts_by_status?.acknowledged || 0;
-        const falsePositiveAlertsCount = stats.alerts_by_status?.false_positive || 0;
+        const acknowledgedAlertsCount =
+          stats.alerts_by_status?.acknowledged || 0;
+        const falsePositiveAlertsCount =
+          stats.alerts_by_status?.false_positive || 0;
         const liveFlowsCount = stats.flows_by_source?.live || 0;
         const offlineFlowsCount = stats.flows_by_source?.offline || 0;
 
@@ -1262,7 +1309,7 @@
                           All alerts
                         </h2>
                         <p className="text-xs text-slate-400">
-                          {filteredAlerts.length} matching results
+                          {alertTotal.toLocaleString()} matching alerts
                         </p>
                       </div>
                       <div className="overflow-x-auto">
@@ -1519,10 +1566,7 @@
                             </button>
                             <button
                               onClick={() =>
-                                handleUpdateStatus(
-                                  alertDetail.id,
-                                  "resolved",
-                                )
+                                handleUpdateStatus(alertDetail.id, "resolved")
                               }
                               className="py-2 px-3 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/30"
                             >
@@ -1770,28 +1814,34 @@
                     {[
                       {
                         label: "Precision",
-                        value: "0.9678",
+                        value: (
+                          modelInfo.evaluation?.binary?.precision ?? 0
+                        ).toFixed(4),
                         color: "bg-cyan-400",
                         accent: "text-cyan-400",
-                        note: "Live test",
+                        note: "Held-out test",
                       },
                       {
                         label: "Recall",
-                        value: "0.9998",
+                        value: (
+                          modelInfo.evaluation?.binary?.recall ?? 0
+                        ).toFixed(4),
                         color: "bg-violet-400",
                         accent: "text-violet-400",
-                        note: "Live test",
+                        note: "Held-out test",
                       },
                       {
                         label: "F1 score",
-                        value: "0.9835",
+                        value: (modelInfo.evaluation?.binary?.f1 ?? 0).toFixed(
+                          4,
+                        ),
                         color: "bg-emerald-400",
                         accent: "text-emerald-400",
-                        note: "Live test",
+                        note: "Held-out test",
                       },
                       {
                         label: "False positive rate",
-                        value: "0.88%",
+                        value: `${((modelInfo.evaluation?.binary?.fpr ?? 0) * 100).toFixed(2)}%`,
                         color: "bg-amber-400",
                         accent: "text-amber-400",
                         note: "Target ≤ 1.0%",
@@ -1812,7 +1862,7 @@
                         </div>
                         <div className="mt-3 flex items-end justify-between gap-3">
                           <span className="text-[10px] text-slate-500">
-                            V3 evaluation indicator
+                            {modelInfo.active_version} held-out test
                           </span>
                           <MiniBars
                             color={metric.color}
@@ -1839,7 +1889,7 @@
                         </h2>
                       </div>
                       <p className="text-xs text-slate-400 mb-5">
-                        Detection rate across the four evaluated traffic
+                        Detection performance across the evaluated attack
                         families
                       </p>
 
@@ -1850,65 +1900,37 @@
                         <span className="col-span-2 text-right">Recall</span>
                       </div>
 
-                      {[
-                        {
-                          name: "Benign",
-                          detected: 52022,
-                          support: 52486,
-                          recall: "99.12%",
-                          color: "bg-emerald-400",
-                        },
-                        {
-                          name: "DoS / DDoS",
-                          detected: 12799,
-                          support: 12800,
-                          recall: "99.99%",
-                          color: "bg-rose-400",
-                        },
-                        {
-                          name: "Brute Force",
-                          detected: 908,
-                          support: 908,
-                          recall: "100%",
-                          color: "bg-amber-400",
-                        },
-                        {
-                          name: "PortScan",
-                          detected: 191,
-                          support: 193,
-                          recall: "98.96%",
-                          color: "bg-cyan-400",
-                        },
-                      ].map((item) => (
-                        <div
-                          key={item.name}
-                          className="grid grid-cols-12 gap-2 items-center px-3 py-4 border-b border-white/5 text-xs"
-                        >
-                          <span className="col-span-4 text-slate-300 font-medium">
-                            {item.name}
-                          </span>
-                          <span className="col-span-3 text-right text-slate-300 tabular-nums">
-                            {item.detected.toLocaleString()}
-                          </span>
-                          <span className="col-span-3 text-right text-slate-400 tabular-nums">
-                            {item.support.toLocaleString()}
-                          </span>
-                          <span className="col-span-2 text-right text-emerald-400 font-semibold tabular-nums">
-                            {item.recall}
-                          </span>
-                          <div className="col-span-12 h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${item.color}`}
-                              style={{ width: item.recall }}
-                            />
+                      {(modelInfo.evaluation?.multiclass?.classes || []).map(
+                        (item) => (
+                          <div
+                            key={item.name}
+                            className="grid grid-cols-12 gap-2 items-center px-3 py-4 border-b border-white/5 text-xs"
+                          >
+                            <span className="col-span-4 text-slate-300 font-medium">
+                              {item.name}
+                            </span>
+                            <span className="col-span-3 text-right text-slate-300 tabular-nums">
+                              {item.detected.toLocaleString()}
+                            </span>
+                            <span className="col-span-3 text-right text-slate-400 tabular-nums">
+                              {item.support.toLocaleString()}
+                            </span>
+                            <span className="col-span-2 text-right text-emerald-400 font-semibold tabular-nums">
+                              {item.recall}
+                            </span>
+                            <div className="col-span-12 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${item.color}`}
+                                style={{ width: item.recall }}
+                              />
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ),
+                      )}
 
                       <p className="text-[10px] text-slate-500 mt-4">
-                        Detection rate is calculated from the V3 end-to-end
-                        held-out evaluation. Benign shows the correctly
-                        classified benign share.
+                        Recall is calculated from the V4 held-out test set.
+                        Benign shows the correctly classified benign share.
                       </p>
                     </div>
                     <div className="xl:col-span-2 space-y-3">
@@ -1973,9 +1995,9 @@
                         const config = statusConfig[status] || {
                           label: driftError
                             ? "Unavailable"
-                            : driftData
+                            : driftData?.sample_count > 0
                               ? "Unknown status"
-                              : "Loading",
+                              : "Insufficient data",
                           style:
                             "bg-slate-500/10 text-slate-300 border-slate-500/20",
                         };
@@ -2000,7 +2022,7 @@
                                 </div>
                                 <p className="text-[11px] text-slate-500 mt-1">
                                   Population Stability Index (PSI), comparing
-                                  live traffic against the V3 training baseline.
+                                  live traffic against the V4 training baseline.
                                 </p>
                               </div>
                               <span
@@ -2307,7 +2329,7 @@
                               <p className="text-[10px] text-slate-500">
                                 Baseline:{" "}
                                 {driftData?.reference_source
-                                  ? "V3 training data"
+                                  ? "V4 training data"
                                   : "Unavailable"}
                                 {" · "}
                                 {driftData?.feature_count ?? "—"} total features
@@ -2330,7 +2352,7 @@
                         Model deployment
                       </h2>
                       <p className="text-xs text-slate-400 mt-1 mb-4">
-                        Currently loaded V3 ensemble artifacts
+                        Currently loaded V4 ensemble artifacts
                       </p>
 
                       <div className="flex items-center justify-between rounded-xl bg-white/[0.03] border border-white/5 p-4 mb-4">
@@ -2339,7 +2361,7 @@
                             Active artifact version
                           </div>
                           <div className="text-2xl font-bold text-white mt-1">
-                            {modelInfo.active_version || "v3.0.0"}
+                            {modelInfo.active_version || "v4.0.0"}
                           </div>
                           <div className="text-xs text-emerald-400 mt-1">
                             Platt-calibrated probabilities
@@ -2372,7 +2394,7 @@
                       </div>
 
                       <div className="border-t border-white/10 mt-3 pt-3 text-xs text-slate-500">
-                        Evaluation snapshot: Live test · 66,387 flows
+                        Evaluation snapshot: V4 held-out test · 111,515 flows
                       </div>
                     </div>
 
@@ -2381,14 +2403,22 @@
                         Detection configuration
                       </h2>
                       <p className="text-xs text-slate-400 mt-1 mb-5">
-                        Active V3 decision thresholds
+                        Active model decision thresholds
                       </p>
 
                       {[
-                        { name: "XGBoost threshold", value: "0.000756831956" },
+                        {
+                          name: "XGBoost threshold",
+                          value: (
+                            modelInfo.evaluation?.thresholds
+                              ?.xgboost_calibrated ?? 0
+                          ).toFixed(8),
+                        },
                         {
                           name: "Random Forest threshold",
-                          value: "0.009017518885",
+                          value: (
+                            modelInfo.evaluation?.thresholds?.random_forest ?? 0
+                          ).toFixed(8),
                         },
                         { name: "Suspicious threshold", value: "0.55" },
                         { name: "Anomaly threshold", value: "0.08" },
@@ -2412,8 +2442,8 @@
                         </div>
                         <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
                           Binary detector probabilities use Platt calibration.
-                          Thresholds are read-only here and remain controlled by
-                          the deployed V3 configuration.
+                          Thresholds are read-only and reflect the active V4
+                          calibration configuration.
                         </p>
                       </div>
                     </div>
@@ -2609,7 +2639,7 @@
                       Pipeline health
                     </h2>
                     <p className="text-xs text-slate-400 mt-1 mb-5">
-                      Capture worker → flow records → V3 detection → persisted
+                      Capture worker → flow records → V4 detection → persisted
                       alerts
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
@@ -2632,7 +2662,7 @@
                           active: latencyMs > 0,
                         },
                         {
-                          name: "V3 detectors",
+                          name: "V4 detectors",
                           detail: `${(modelInfo.detectors || []).length} loaded artifacts`,
                           active: (modelInfo.detectors || []).length > 0,
                         },
@@ -2676,7 +2706,7 @@
                           Batch flow ingestion
                         </h2>
                         <p className="text-xs text-slate-400 mt-1">
-                          Import a flow-feature CSV for V3 analysis
+                          Import a flow-feature CSV for V4 analysis
                         </p>
                       </div>
                       <input
@@ -2759,20 +2789,20 @@
                     reportRange === "all"
                       ? 0
                       : Date.now() - Number(reportRange) * 86400000;
-                  const reportAlerts = alerts.filter((a) => {
+                  const filteredReportAlerts = allReportAlerts.filter((a) => {
                     const time = new Date(
                       a.created_at || a.timestamp || 0,
                     ).getTime();
                     return reportRange === "all" || (time && time >= cutoff);
                   });
-                  const confirmed = reportAlerts.filter(
+                  const confirmed = filteredReportAlerts.filter(
                     (a) => a.level === "confirmed_malicious",
                   );
-                  const suspicious = reportAlerts.filter(
+                  const suspicious = filteredReportAlerts.filter(
                     (a) => a.level === "suspicious",
                   );
                   const families = {};
-                  reportAlerts.forEach((a) => {
+                  filteredReportAlerts.forEach((a) => {
                     const name = a.attack_class || "Unclassified";
                     families[name] = (families[name] || 0) + 1;
                   });
@@ -3217,7 +3247,7 @@
                     }
                   };
                   const dailyBuckets = {};
-                  reportAlerts.forEach((alert) => {
+                  filteredReportAlerts.forEach((alert) => {
                     const raw = alert.created_at || alert.timestamp;
                     if (!raw) return;
                     const date = new Date(raw);
@@ -3397,7 +3427,7 @@
                           {[
                             [
                               "Total alerts",
-                              suspiciousCount.toLocaleString(),
+                              filteredReportAlerts.length.toLocaleString(),
                               "text-cyan-300",
                             ],
                             [
@@ -3405,7 +3435,11 @@
                               confirmed.length,
                               "text-rose-300",
                             ],
-                            ["Suspicious", suspiciousCount.toLocaleString(), "text-amber-300"],
+                            [
+                              "Suspicious",
+                              suspicious.length.toLocaleString(),
+                              "text-amber-300",
+                            ],
                             [
                               "Top class",
                               Object.entries(families).sort(
@@ -3456,7 +3490,7 @@
                               unit="alerts"
                               showWindowControls={false}
                               timeLabelFormat="date"
-                              footerLabel="Current API feed · latest 100 alert records"
+                              footerLabel="Complete alert dataset · selected date range"
                             />
                           ) : (
                             <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-10 text-center text-xs text-slate-400">
@@ -3486,7 +3520,7 @@
                                     <div
                                       className="h-full bg-gradient-to-r from-cyan-400 to-indigo-500"
                                       style={{
-                                        width: `${reportAlerts.length ? (count / reportAlerts.length) * 100 : 0}%`,
+                                        width: `${filteredReportAlerts.length ? (count / filteredReportAlerts.length) * 100 : 0}%`,
                                       }}
                                     />
                                   </div>

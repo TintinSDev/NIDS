@@ -304,6 +304,26 @@ async def analyze_upload(
     df.columns = [str(c).strip().lower().replace(" ", "_") if str(c).strip().lower() not in RAW_COL_RENAME else RAW_COL_RENAME[str(c).strip().lower()] for c in df.columns]
 
     detector = get_detector()
+
+    # Validate the active model's required feature schema.
+    required_features = list(detector.features)
+    missing_features = [
+        feature for feature in required_features
+        if feature not in df.columns
+    ]
+
+    if missing_features:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "CSV is missing required model features.",
+                "model_version": detector.model_version,
+                "required_feature_count": len(required_features),
+                "missing_feature_count": len(missing_features),
+                "missing_features": missing_features,
+            },
+        )
+
     decisions = detector.predict_dataframe(df)
 
     persisted_stats = {"flows_persisted": 0, "alerts_created": 0, "evidence_records_created": 0}
@@ -694,11 +714,11 @@ def resolve_all_alerts(db: Session = Depends(get_db)):
 def get_model_feature_drift(
     db: Session = Depends(get_db),
 ):
-    """Calculate PSI from recent persisted live flows against the V3 train baseline."""
+    """Calculate PSI from recent persisted live flows against the V4 train baseline."""
     global _DRIFT_REFERENCE, _DRIFT_HISTORY, _DRIFT_LAST_FLOW_ID
 
     reference_path = (
-        Path(os.getenv("NIDS_ARTIFACTS_DIR", "artifacts/models/v3"))
+        Path(os.getenv("NIDS_ARTIFACTS_DIR", "artifacts/models/v4"))
         / "feature_drift_reference.json"
     )
 
@@ -706,7 +726,7 @@ def get_model_feature_drift(
         if not reference_path.exists():
             return {
                 "status": "baseline_missing",
-                "message": "V3 feature drift reference is unavailable.",
+                "message": "Feature drift reference is unavailable.",
                 "sample_count": 0,
                 "minimum_samples": 100,
                 "window_size": 500,
@@ -878,8 +898,62 @@ def get_models_info():
         raw = json.loads(schema_path.read_text())
         schema_features = raw.get("features", raw) if isinstance(raw, dict) else raw
 
+    evaluation = None
+    metrics_path = detector.artifacts_dir / "metrics_v4.json"
+
+    if detector.model_version.startswith("v4") and metrics_path.exists():
+        metrics = json.loads(metrics_path.read_text())
+
+        binary = metrics["binary"]["xgboost_calibrated"]
+        cm = binary["confusion_matrix"]
+        tn, fp = cm[0]
+        fn, tp = cm[1]
+
+        mc = metrics["multiclass"]
+        mc_report = mc["classification_report"]
+        mc_cm = mc["confusion_matrix"]
+
+        colors = [
+            "bg-emerald-400", "bg-violet-400", "bg-amber-400",
+            "bg-rose-400", "bg-orange-400", "bg-cyan-400",
+            "bg-pink-400",
+        ]
+
+        classes = []
+        for index, name in enumerate(mc["classes"]):
+            result = mc_report[name]
+            classes.append({
+                "name": name,
+                "detected": int(mc_cm[index][index]),
+                "support": int(result["support"]),
+                "recall": f'{result["recall"] * 100:.2f}%',
+                "precision": result["precision"],
+                "f1": result["f1-score"],
+                "color": colors[index % len(colors)],
+            })
+
+        evaluation = {
+            "binary": {
+                "precision": binary["classification_report"]["1"]["precision"],
+                "recall": binary["classification_report"]["1"]["recall"],
+                "f1": binary["classification_report"]["1"]["f1-score"],
+                "accuracy": (tn + tp) / (tn + fp + fn + tp),
+                "fpr": fp / (fp + tn) if fp + tn else 0,
+                "confusion_matrix": cm,
+            },
+            "multiclass": {
+                "classes": classes,
+                "macro_f1": mc_report["macro avg"]["f1-score"],
+            },
+            "thresholds": json.loads(
+                (detector.artifacts_dir / "calibration_v4.json").read_text()
+            ).get("thresholds", {}),
+            "evaluation_type": "Held-out test set",
+        }
+
     return {
         "active_version": detector.model_version,
+        "evaluation": evaluation,
         "schema_name": "features_v1.json",
         "feature_count": len(schema_features),
         "features": schema_features,
