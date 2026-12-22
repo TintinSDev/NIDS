@@ -121,7 +121,14 @@ def get_db():
 def get_detector() -> NIDSDetectionEngine:
     global _engine_instance
     if _engine_instance is None:
-        art_dir = Path(os.getenv("NIDS_ARTIFACTS_DIR", "artifacts/models/v3"))
+        model_version = os.getenv("NIDS_MODEL_VERSION", "v3").lower()
+        if model_version not in {"v3", "v4"}:
+            raise ValueError(
+                f"Unsupported NIDS_MODEL_VERSION: {model_version}"
+            )
+
+        default_art_dir = f"artifacts/models/{model_version}"
+        art_dir = Path(os.getenv("NIDS_ARTIFACTS_DIR", default_art_dir))
         _engine_instance = NIDSDetectionEngine(artifacts_dir=art_dir)
     return _engine_instance
 

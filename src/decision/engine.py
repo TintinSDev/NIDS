@@ -10,7 +10,7 @@ import pandas as pd
 
 from src.features.flow_builder import load_schema_features, vectorize_dataframe
 
-ART_DIR = Path("artifacts/models/v3")
+ART_DIR = Path(os.getenv("NIDS_ARTIFACTS_DIR", "artifacts/models/v3"))
 
 
 def _ensure_platt_calibrator_registered() -> None:
@@ -57,7 +57,9 @@ class NIDSDetectionEngine:
     def __init__(self, artifacts_dir: Path = ART_DIR):
         _ensure_platt_calibrator_registered()
         self.artifacts_dir = Path(artifacts_dir)
-        self.model_version = "v3.0.0"
+        self.model_version = (
+            "v4.0.0" if self.artifacts_dir.name == "v4" else "v3.0.0"
+        )
         self.features: List[str] = load_schema_features()
 
         self.xgb_bin = joblib.load(self.artifacts_dir / "xgb_binary_calibrated.joblib")
@@ -66,9 +68,25 @@ class NIDSDetectionEngine:
         self.xgb_mc = joblib.load(self.artifacts_dir / "xgb_multiclass.joblib")
         self.le = joblib.load(self.artifacts_dir / "label_encoder.joblib")
 
-        cal_path = self.artifacts_dir / "calibration_v3.json"
-        if cal_path.exists():
-            cal = json.loads(cal_path.read_text())
+        cal_filename = (
+            "calibration_v4.json"
+            if self.model_version.startswith("v4")
+            else "calibration_v3.json"
+        )
+        cal_path = self.artifacts_dir / cal_filename
+
+        if not cal_path.exists():
+            raise FileNotFoundError(
+                f"Missing calibration file: {cal_path}"
+            )
+
+        cal = json.loads(cal_path.read_text())
+
+        if self.model_version.startswith("v4"):
+            thresholds = cal.get("thresholds", {})
+            xgb_thresh = float(thresholds["xgboost_calibrated"])
+            rf_thresh = float(thresholds["random_forest"])
+        else:
             thresholds = cal.get("threshold_selection", {})
             xgb_thresh = float(
                 thresholds.get("xgb_binary", {}).get(
@@ -79,9 +97,6 @@ class NIDSDetectionEngine:
             rf_thresh = float(
                 thresholds.get("rf_binary", {}).get("threshold", 0.5)
             )
-        else:
-            xgb_thresh = 0.5
-            rf_thresh = 0.5
 
         self.malicious_threshold = float(
             os.getenv("NIDS_MALICIOUS_THRESHOLD", str(xgb_thresh))
@@ -114,7 +129,8 @@ class NIDSDetectionEngine:
             )
         return evidence
 
-    def predict_dataframe(self, df: pd.DataFrame, model_version: str = "v3.0.0") -> List[Dict[str, Any]]:
+    def predict_dataframe(self, df: pd.DataFrame, model_version: str = None) -> List[Dict[str, Any]]:
+        model_version = model_version or self.model_version
         X_df = vectorize_dataframe(df, self.features)
 
         xgb_probs = self.xgb_bin.predict_proba(X_df)[:, 1]
