@@ -7,17 +7,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir --timeout 120 --retries 5 \
+RUN pip install --no-cache-dir --timeout 300 --retries 10 \
     fastapi \
     uvicorn[standard] \
     sqlalchemy \
     psycopg[binary] \
     pydantic \
     python-multipart \
-    pandas \
-    numpy \
+    pandas==3.1.2 \
+    numpy==2.5.5 \
     scikit-learn==1.10.0 \
-    joblib \
+    joblib==1.6.0 \
     xgboost==3.4.1
 
 COPY src ./src
